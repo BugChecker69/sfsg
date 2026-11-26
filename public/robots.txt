@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bugchecker69.github.io/sfsg/sitemap-index.xml
