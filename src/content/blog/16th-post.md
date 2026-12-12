@@ -5,6 +5,8 @@ pubDate: 'Dec 12 2026'
 heroImage: '/sfsg/blog-featured-photos/featured-dips20-application-helper.webp'
 ---
 
+I-BO（アイボー）です。
+
 国土交通省の「ドローン情報基盤システム 2.0（DIPS 2.0）」での飛行許可・承認申請や、個別申請に必要な地図データ（KMLファイル）作成の手間を解消するため、ブラウザだけで完結する2つの軽量Webツールを作成しました。
 
 ---
