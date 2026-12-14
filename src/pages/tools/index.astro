@@ -39,6 +39,22 @@ import Footer from '../../components/Footer.astro';
 					<div class="tool-name">かつしか郷土かるた</div>
 					<div class="tool-desc">葛飾区の歴史・名所・文化を遊びながら学べる「かつしか郷土かるた」のWebアプリです。</div>
 				</a>
+
+				<div class="tool-card">
+					<a href="/sfsg/tools/m100" class="tool-main-link">
+						<div class="tool-icon">⛰️</div>
+						<div class="tool-name">日本100名山マップ</div>
+						<div class="tool-desc">日本百名山の位置確認や登頂記録ができるオフライン対応マップ。地方別フィルタや訪問記録の保存機能付き。</div>
+					</a>
+					<div class="tool-actions">
+						<a href="/sfsg/tools/m100_manual.pdf" download="m100_manual.pdf" class="dl-btn">
+							📖 使用方法DL
+						</a>
+						<a href="/sfsg/tools/m100.html" download="m100.html" class="dl-btn">
+							📥 HTML
+						</a>
+					</div>
+				</div>
 			</div>
 		</main>
 		<Footer />
@@ -83,6 +99,14 @@ import Footer from '../../components/Footer.astro';
 				box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 				border-color: #cbd5e1;
 			}
+			.tool-main-link {
+				text-decoration: none;
+				color: inherit;
+				display: flex;
+				flex-direction: column;
+				gap: 0.75rem;
+				flex-grow: 1;
+			}
 			.tool-icon {
 				font-size: 2rem;
 				margin-bottom: 0.25rem;
@@ -96,6 +120,31 @@ import Footer from '../../components/Footer.astro';
 				font-size: 0.8125rem;
 				color: #64748b;
 				line-height: 1.5;
+			}
+			.tool-actions {
+				display: flex;
+				gap: 0.5rem;
+				margin-top: 0.25rem;
+			}
+			.dl-btn {
+				flex: 1;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.25rem;
+				padding: 0.4rem 0.5rem;
+				font-size: 0.75rem;
+				font-weight: 500;
+				color: #334155;
+				background-color: #ffffff;
+				border: 1px solid #cbd5e1;
+				border-radius: 0.5rem;
+				text-decoration: none;
+				transition: background-color 0.15s, border-color 0.15s;
+			}
+			.dl-btn:hover {
+				background-color: #f1f5f9;
+				border-color: #94a3b8;
 			}
 		</style>
 	</body>
