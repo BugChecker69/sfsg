@@ -4,6 +4,7 @@
 <meta name="claude:search" content="ドラクエ風のドット絵日本地図の上に日本百名山の100座をピンで表示するマップ。地方ごとの絞り込み、ズーム、登頂済みチェックと進捗カウントができる。百名山マップ、登山記録、ピークハントの管理用。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
+.back-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;font-size:13px;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:9999px;text-decoration:none;margin-bottom:6px}
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f1e4;--fg:#2a2218;--card:#fffaf0;--bd:#cdbf9f;--acc:#b8860b;--ok:#c0392b}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161c;--fg:#f0e8d4;--card:#1f232c;--bd:#444a58;--acc:#f2c14e;--ok:#ff6b5a}}
 :root[data-theme="dark"]{--bg:#14161c;--fg:#f0e8d4;--card:#1f232c;--bd:#444a58;--acc:#f2c14e;--ok:#ff6b5a}
@@ -21,6 +22,7 @@ button.p.on{background:var(--acc);color:#1a1405;border-color:var(--acc)}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px}
 .i{border:1px solid var(--bd);background:var(--card);border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer}.i.c{border-color:var(--ok);text-decoration:line-through;opacity:.75}.i.h{display:none}
 </style></head><body>
+<a href="https://bugchecker69.github.io/sfsg/tools/" class="back-btn">&lt; Toolsに戻る</a>
 <h1>⛰️ 日本100名山マップ</h1>
 <div class="bar" id="reg"></div>
 <div class="bar"><label style="font-size:13px">ズーム <input type="range" id="z" min="100" max="300" value="100"></label><span id="cnt" style="font-size:13px"></span><button class="p" id="bkb">💾 バックアップ</button></div>
