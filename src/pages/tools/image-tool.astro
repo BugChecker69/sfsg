@@ -26,8 +26,8 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 				<div class="upload-area" onclick="document.getElementById('imageInput').click()">
 					<div style="font-size: 2rem; margin-bottom: 0.5rem;">📁</div>
 					<div style="font-weight: 600; font-size: 0.9375rem; margin-bottom: 0.25rem;">タップして画像を選択</div>
-					<div class="helper-text">JPEG, PNG, WebP対応（長辺2048px超の画像は自動縮小されます）</div>
-					<input type="file" id="imageInput" class="upload-input" accept="image/jpeg, image/png, image/webp">
+					<div class="helper-text">JPEG, PNG, WebP, AVIF対応（長辺2048px超の画像は自動縮小されます）</div>
+					<input type="file" id="imageInput" class="upload-input" accept="image/jpeg, image/png, image/webp, image/avif">
 				</div>
 			</div>
 
@@ -43,9 +43,9 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 					<div id="cropAspectContainer" class="hidden" style="margin-bottom: 1rem;">
 						<label style="display: block; font-size: 0.8125rem; font-weight: 600; color: #475569; margin-bottom: 0.375rem;">トリミング比率</label>
 						<div style="display: flex; gap: 0.5rem;">
-							<button type="button" class="btn-aspect active" onclick="setAspect('free')">フリー</button>
-							<button type="button" class="btn-aspect" onclick="setAspect('16:9')">16:9</button>
-							<button type="button" class="btn-aspect" onclick="setAspect('4:3')">4:3</button>
+							<button type="button" class="btn-aspect active" onclick="setAspect('free', this)">フリー</button>
+							<button type="button" class="btn-aspect" onclick="setAspect('16:9', this)">16:9</button>
+							<button type="button" class="btn-aspect" onclick="setAspect('4:3', this)">4:3</button>
 						</div>
 					</div>
 					
@@ -81,6 +81,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 							<option value="image/jpeg">JPEG (.jpg)</option>
 							<option value="image/png">PNG (.png)</option>
 							<option value="image/webp">WebP (.webp)</option>
+							<option value="image/avif">AVIF (.avif)</option>
 						</select>
 					</div>
 				</div>
@@ -207,6 +208,10 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 			.btn:hover {
 				background-color: #334155;
 			}
+			.btn:disabled {
+				opacity: 0.6;
+				cursor: not-allowed;
+			}
 			.btn-secondary {
 				background-color: #e2e8f0;
 				color: #1e293b;
@@ -272,17 +277,77 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 			let workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
 
 			let currentMode = 'mosaic';
-			let cropAspect = 'free'; // 'free', '16:9', '4:3'
+			let cropAspect = 'free';
 			let isDragging = false;
 			let isMoving = false;
 			let startX = 0, startY = 0;
 			let currentX = 0, currentY = 0;
 
-			// トリミング枠 (image座標系)
 			let cropBox = { x: 0, y: 0, w: 0, h: 0 };
 			let dragOffset = { x: 0, y: 0 };
 
 			const MAX_DIMENSION = 2048;
+			let avifEncodeFn = null;
+
+			async function getAvifEncoder() {
+				if (avifEncodeFn) return avifEncodeFn;
+				try {
+					const mod = await import('https://esm.sh/@jsquash/avif/encode');
+					avifEncodeFn = mod.default || mod.encode || null;
+					return avifEncodeFn;
+				} catch {
+					return null;
+				}
+			}
+
+			function canvasToBlobAsync(targetCanvas, mimeType, quality) {
+				return new Promise((resolve) => {
+					targetCanvas.toBlob((blob) => resolve(blob), mimeType, quality);
+				});
+			}
+
+			async function encodeExportBlob(targetCanvas, requestedFormat, quality = 0.92) {
+				const extByMime = {
+					'image/jpeg': 'jpg',
+					'image/png': 'png',
+					'image/webp': 'webp',
+					'image/avif': 'avif',
+				};
+
+				if (requestedFormat === 'image/avif') {
+					const encodeAvif = await getAvifEncoder();
+					if (encodeAvif) {
+						try {
+							const tCtx = targetCanvas.getContext('2d', { willReadFrequently: true });
+							const imageData = tCtx.getImageData(0, 0, targetCanvas.width, targetCanvas.height);
+							const cqLevel = Math.max(1, Math.min(63, Math.round((1 - quality) * 63)));
+							const buffer = await encodeAvif(imageData, { cqLevel });
+							return {
+								blob: new Blob([buffer], { type: 'image/avif' }),
+								mimeType: 'image/avif',
+								ext: 'avif',
+							};
+						} catch {
+							// WASM失敗時はネイティブ toBlob にフォールバック
+						}
+					}
+
+					const nativeAvif = await canvasToBlobAsync(targetCanvas, 'image/avif', quality);
+					if (nativeAvif && nativeAvif.type === 'image/avif') {
+						return { blob: nativeAvif, mimeType: 'image/avif', ext: 'avif' };
+					}
+					const fallbackPng = await canvasToBlobAsync(targetCanvas, 'image/png');
+					return { blob: fallbackPng, mimeType: 'image/png', ext: 'png' };
+				}
+
+				const blob = await canvasToBlobAsync(targetCanvas, requestedFormat, quality);
+				const actualType = blob?.type || requestedFormat;
+				return {
+					blob,
+					mimeType: actualType,
+					ext: extByMime[actualType] || 'png',
+				};
+			}
 
 			window.setMode = function(mode) {
 				currentMode = mode;
@@ -301,7 +366,6 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 					cropAspectContainer.classList.remove('hidden');
 					executeCropBtn.style.display = 'inline-block';
 					
-					// 初期トリミング枠（中央に全体の60%サイズ）
 					if (cropBox.w === 0) {
 						cropBox.w = currentWidth * 0.6;
 						cropBox.h = cropAspect === '16:9' ? cropBox.w * (9/16) : cropAspect === '4:3' ? cropBox.w * (3/4) : currentHeight * 0.6;
@@ -312,10 +376,10 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 				redrawCanvas();
 			};
 
-			window.setAspect = function(aspect) {
+			window.setAspect = function(aspect, el) {
 				cropAspect = aspect;
 				document.querySelectorAll('.btn-aspect').forEach(btn => btn.classList.remove('active'));
-				event.target.classList.add('active');
+				if (el) el.classList.add('active');
 
 				if (cropAspect === '16:9') {
 					cropBox.h = cropBox.w * (9 / 16);
@@ -403,11 +467,9 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 					);
 					ctx.setLineDash([]);
 				} else if (currentMode === 'crop' && cropBox.w > 0) {
-					// 暗いオーバーレイ
 					ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
 					ctx.fillRect(0, 0, currentWidth, currentHeight);
 
-					// 切り抜き枠内をクリア（元の画像を表示）
 					ctx.save();
 					ctx.beginPath();
 					ctx.rect(cropBox.x, cropBox.y, cropBox.w, cropBox.h);
@@ -415,7 +477,6 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 					ctx.drawImage(workCanvas, 0, 0, currentWidth, currentHeight);
 					ctx.restore();
 
-					// 枠線を描画
 					ctx.strokeStyle = '#ffffff';
 					ctx.lineWidth = 2;
 					ctx.strokeRect(cropBox.x, cropBox.y, cropBox.w, cropBox.h);
@@ -562,7 +623,6 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 			canvas.addEventListener('mousedown', (e) => {
 				const pt = getCanvasPoint(e);
 				if (currentMode === 'crop') {
-					// 枠内をクリックした場合は移動（ドラッグ）開始、枠外なら新規作成
 					if (pt.x >= cropBox.x && pt.x <= cropBox.x + cropBox.w &&
 						pt.y >= cropBox.y && pt.y <= cropBox.y + cropBox.h) {
 						isMoving = true;
@@ -608,7 +668,6 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 						cropBox.w = Math.abs(w);
 						cropBox.h = Math.abs(h);
 
-						// 画面外にはみ出さないように制限
 						if (cropBox.x < 0) cropBox.x = 0;
 						if (cropBox.y < 0) cropBox.y = 0;
 						if (cropBox.x + cropBox.w > currentWidth) cropBox.w = currentWidth - cropBox.x;
@@ -698,7 +757,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 				e.preventDefault();
 			}, { passive: false });
 
-			window.addEventListener('touchend', (e) => {
+			window.addEventListener('touchend', () => {
 				if (isDragging && currentMode === 'mosaic') {
 					isDragging = false;
 					applyMosaic(startX, startY, currentX, currentY);
@@ -721,11 +780,8 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 				uploadCard.classList.remove('hidden');
 			});
 
-			downloadBtn.addEventListener('click', () => {
+			downloadBtn.addEventListener('click', async () => {
 				const format = exportFormatSelect.value;
-				let ext = 'jpg';
-				if (format === 'image/png') ext = 'png';
-				if (format === 'image/webp') ext = 'webp';
 
 				const exportCanvas = document.createElement('canvas');
 				exportCanvas.width = currentWidth;
@@ -739,32 +795,32 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 
 				exportCtx.drawImage(workCanvas, 0, 0, currentWidth, currentHeight);
 
-				exportCanvas.toBlob(async (blob) => {
-					if (!blob) return;
+				downloadBtn.disabled = true;
+				try {
+					const { blob, mimeType, ext } = await encodeExportBlob(exportCanvas, format, 0.92);
+					if (!blob) {
+						alert('画像の書き出しに失敗しました。');
+						return;
+					}
 
 					const fileName = `${originalFileName}_edited.${ext}`;
-
-					// モバイル端末（iOS / Android）判定
 					const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-					// モバイル環境かつWeb Share API対応時のみ共有メニューを開く
 					if (isMobile && navigator.canShare) {
-						const file = new File([blob], fileName, { type: format });
+						const file = new File([blob], fileName, { type: mimeType });
 						if (navigator.canShare({ files: [file] })) {
 							try {
 								await navigator.share({
 									files: [file],
 									title: '加工済み画像',
 								});
-								return; // 共有メニューを開いた場合はここで終了
-							} catch (err) {
-								// キャンセルされた場合は何もしない
+								return;
+							} catch {
 								return;
 							}
 						}
 					}
 
-					// PC / ChromeOS等：直接ダウンロードを実行
 					const url = URL.createObjectURL(blob);
 					const a = document.createElement('a');
 					a.href = url;
@@ -773,7 +829,9 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 					a.click();
 					document.body.removeChild(a);
 					URL.revokeObjectURL(url);
-				}, format, 0.92);
+				} finally {
+					downloadBtn.disabled = false;
+				}
 			});
 		</script>
 	</body>
