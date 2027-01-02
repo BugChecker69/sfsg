@@ -27,8 +27,6 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);margin:0;fl
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-.back-link{display:inline-block;font-size:.875rem;color:#64748b;text-decoration:none;margin-bottom:1.5rem}
-.back-link:hover{color:#0f172a}
 .note{margin:0 0 1.25rem;padding:12px 16px 12px 34px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;color:#475569}
 .hero{justify-content:space-between;margin-bottom:1rem}.hero p{margin:0;font-size:.875rem;color:#64748b}
 #app h1{font-size:1.5rem;font-weight:700;margin:0 0 .5rem}
@@ -85,7 +83,6 @@ summary::-webkit-details-marker{display:none}summary::after{content:"開く";fon
 <body>
 <Header />
 <main id="app" style="width:100%;max-width:1200px">
-<a href="/sfsg/tools" class="back-link">← Toolsに戻る</a>
 <div class="row hero">
  <div><h1>mp3タグ編集</h1><p><span id="lead">mp3の入ったフォルダを開くと、タグの変更を元のファイルに直接保存できます。曲はサーバーに送信されません。</span></p></div>
  <div class="row"><button id="undo" disabled>元に戻す</button><button id="redo" disabled>やり直す</button><button id="add">mp3を追加</button><button class="go" id="dir">フォルダを開く</button></div>

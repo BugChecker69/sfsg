@@ -355,12 +355,38 @@
   let customImageSrc = null;
   let currentColor = '#000000';
 
+  // アイコンで中央が隠れるため、アイコン使用中は誤り訂正をHに固定する
+  function updateLevelLock() {
+    const hasIcon = currentIconType !== 'none';
+    if (hasIcon) levelSelect.value = 'H';
+    levelSelect.disabled = hasIcon;
+    levelSelect.title = hasIcon ? '中央アイコンを使うときは、読み取れるようにHに固定されます' : '';
+  }
+
+  // 一度生成した後は、変更に合わせて自動で作り直す（古いQRの保存を防ぐ）
+  let hasGenerated = false;
+  let refreshTimer = 0;
+  let qrRun = 0;
+  function refreshQR() {
+    if (!hasGenerated) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => makeQR(true), 150);
+  }
+
+  function clearQR(message) {
+    resultCanvas.style.display = 'none';
+    downloadBtn.style.display = 'none';
+    placeholder.textContent = message;
+    placeholder.style.display = 'block';
+  }
+
   // カラー選択
   colorSwatches.forEach(swatch => {
     swatch.addEventListener('click', () => {
       colorSwatches.forEach(s => s.classList.remove('active'));
       swatch.classList.add('active');
       currentColor = swatch.dataset.color;
+      refreshQR();
     });
   });
 
@@ -374,9 +400,8 @@
       customFileInput.value = '';
       customImageSrc = null;
 
-      if (currentIconType !== 'none') {
-        levelSelect.value = 'H';
-      }
+      updateLevelLock();
+      refreshQR();
     });
   });
 
@@ -391,7 +416,8 @@
       currentIconType = 'custom';
       presetButtons.forEach(b => b.classList.remove('active'));
       fileLabel.textContent = `選択中: ${file.name.substring(0, 18)}`;
-      levelSelect.value = 'H';
+      updateLevelLock();
+      refreshQR();
     };
     reader.readAsDataURL(file);
   });
@@ -474,14 +500,16 @@
     }
   }
 
-  async function makeQR() {
+  // 画面の内容でQRを作る。成功したら true を返す
+  async function makeQR(isAuto = false) {
+    clearTimeout(refreshTimer);
+    const run = ++qrRun;
     const text = textInput.value.trim();
     if (!text) {
-      resultCanvas.style.display = 'none';
-      placeholder.style.display = 'block';
-      downloadBtn.style.display = 'none';
-      return;
+      clearQR('テキストを入力して「生成する」を押してください');
+      return false;
     }
+    hasGenerated = true;
 
     const targetSize = parseInt(sizeSelect.value, 10);
     const errorCorrectionLevel = levelSelect.value;
@@ -548,6 +576,7 @@
 
       // 3. アイコンの合成処理
       const iconImg = await getIconImage();
+      if (run !== qrRun) return false; // 待っている間に新しい生成が始まった
       if (iconImg) {
         const iconSize = Math.floor(canvasSize * 0.22);
         const iconX = (canvasSize - iconSize) / 2;
@@ -572,20 +601,28 @@
       placeholder.style.display = 'none';
       resultCanvas.style.display = 'block';
       downloadBtn.style.display = 'block';
+      return true;
     } catch (err) {
       console.error("QR Code generation error:", err);
-      alert("QRコードの生成に失敗しました。文字数が多すぎる可能性があります。");
+      const message = "QRコードの生成に失敗しました。文字数が多すぎる可能性があります。";
+      clearQR(message);
+      if (!isAuto) alert(message);
+      return false;
     }
   }
 
-  generateBtn.addEventListener('click', makeQR);
+  generateBtn.addEventListener('click', () => makeQR());
+  textInput.addEventListener('input', refreshQR);
+  [styleSelect, finderSelect, sizeSelect, levelSelect].forEach(el => el.addEventListener('change', refreshQR));
   textInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       makeQR();
     }
   });
 
-downloadBtn.addEventListener('click', () => {
+downloadBtn.addEventListener('click', async () => {
+    // 保存する直前に、必ず今の内容で作り直す
+    if (!(await makeQR())) return;
     resultCanvas.toBlob(async (blob) => {
       if (!blob) return;
 
