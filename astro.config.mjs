@@ -8,6 +8,11 @@ import { defineConfig, fontProviders } from 'astro/config';
 export default defineConfig({
 	site: 'https://BugChecker69.github.io',
 	base: '/sfsg/',
+	// 以前の重複ページから、一覧の1ページ目へ転送する
+	redirects: {
+		'/blog/1': '/sfsg/blog/',
+		'/album/1': '/sfsg/album/',
+	},
 	integrations: [mdx(), sitemap()],
 	fonts: [
 		{
