@@ -22,7 +22,12 @@ if (typeof resolvedHeroImage === 'string') {
 
 <html lang="ja">
 	<head>
-		<BaseHead title={title} description={description} />
+		<BaseHead
+			title={title}
+			description={description}
+			image={typeof resolvedHeroImage === 'string' ? resolvedHeroImage : undefined}
+			type={resolvedHeroImage ? 'article' : 'website'}
+		/>
 		<style>
 			main {
 				width: 100%;
@@ -154,7 +159,7 @@ if (typeof resolvedHeroImage === 'string') {
 							{
 								updatedDate && (
 									<div class="last-updated-on">
-										Last updated on <FormattedDate date={updatedDate} />
+										最終更新日：<FormattedDate date={updatedDate} />
 									</div>
 								)
 							}
