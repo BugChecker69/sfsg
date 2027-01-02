@@ -1,0 +1,557 @@
+---
+// mp3タグ編集。処理はすべて下のスクリプトで、ブラウザ内だけで行う
+import BaseHead from '../../components/BaseHead.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+---
+
+<!doctype html>
+<html lang="ja">
+<head>
+<BaseHead title="mp3タグ編集 - SFSG" description="mp3の曲名・アーティスト・ジャケット画像・歌詞などをブラウザ上で編集するツール。一括編集や文字化け修復にも対応。曲はサーバーに送信されません。" />
+<style is:inline>
+#app{color-scheme:light;--bg:#fff;--ink:#0f172a;--soft:#64748b;--line:#cbd5e1;--field:#fff;--blue:#2563eb;--on:#fff;--pick:#eff6ff;
+  color:var(--ink);font-size:16px;line-height:1.55;max-width:1200px;margin:0 auto;padding:2.5rem 1rem 120px}
+html,body{overflow-x:clip}
+#app *{min-width:0}#app [hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:500;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:700}
+input:not([type=checkbox]):not([type=range]),select,textarea{width:100%;min-height:44px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+textarea{display:block;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);margin:0;flex:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#app h2{font-size:18px;line-height:1.3;margin:0}
+.small{font-size:14px;color:var(--soft)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.back-link{display:inline-block;font-size:.875rem;color:#64748b;text-decoration:none;margin-bottom:1.5rem}
+.back-link:hover{color:#0f172a}
+.note{margin:0 0 1.25rem;padding:12px 16px 12px 34px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;color:#475569}
+.hero{justify-content:space-between;margin-bottom:1rem}.hero p{margin:0;font-size:.875rem;color:#64748b}
+#app h1{font-size:1.5rem;font-weight:700;margin:0 0 .5rem}
+body.drag #app{box-shadow:inset 0 0 0 4px var(--blue);border-radius:16px}
+#msg{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:6px;font-weight:500}
+
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+.cols>section{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 9.5em;gap:8px;margin-bottom:8px}
+#all-l{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;padding-left:10px}
+#list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);max-height:68vh;overflow-y:auto}
+#list li{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;border-bottom:1px solid var(--line)}
+#list li.on{background:var(--pick)}
+#list label{display:grid;place-items:center;height:100%;cursor:pointer}
+#list button{background:none;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:11px;align-items:center;text-align:left;border:0;border-radius:0;padding:9px 10px 9px 0;font-weight:400}
+#list button:focus-visible{outline-offset:-3px}
+.th{width:44px;height:44px;border-radius:4px;background:var(--line) center/cover;display:grid;place-items:center;font-weight:700;color:var(--soft)}
+#list b,#list .s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list b{font-weight:700}#list .s{font-size:13px;color:var(--soft)}
+#list .r{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--soft)}
+#list .d{color:var(--blue);font-weight:700}
+#sample{background:var(--pick);padding:8px 12px;margin:0 0 10px;font-size:14px;border-radius:6px}
+#none{padding:40px 16px;text-align:center}
+@media(min-width:821px){.cols>section:first-of-type{position:sticky;top:16px}}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}#list{max-height:42vh}}
+
+#ed{display:grid;gap:20px}
+.top{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px}
+#art{width:100%;aspect-ratio:1;padding:0;border:0;border-radius:6px;background:var(--field) center/contain no-repeat;color:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+#art.has{color:transparent;box-shadow:none}
+.cov .row{margin-top:8px;gap:6px}.cov .row button{flex:1;padding:0 6px;font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;min-height:36px;cursor:pointer}
+.g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.f{display:block;grid-column:span 12}.f>span,.f>label{display:block;font-size:14px;font-weight:500;margin-bottom:3px}
+.h{grid-column:span 6}.q{grid-column:span 3}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}.pair input{padding-inline:8px}
+#play{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+#play input{width:100%;accent-color:var(--blue);height:30px}
+@media(max-width:520px){.top{grid-template-columns:minmax(0,1fr)}.cov{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px}.q{grid-column:span 6}.c{grid-column:span 12}}
+
+details{border-top:1px solid var(--line)}#tools{border-bottom:1px solid var(--line)}
+summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}summary::after{content:"開く";font-size:14px;font-weight:500;color:var(--blue)}details[open] summary::after{content:"閉じる"}
+.in{display:grid;gap:10px;padding-bottom:18px}.in p{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:0 11px;font-size:14px;border-color:var(--line)}
+.pv{background:#f8fafc;padding:9px 12px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+
+#save{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:1px solid #e2e8f0;box-shadow:0 -2px 8px rgba(15,23,42,.06);padding:10px max(16px,calc((100vw - 1168px)/2))}
+#save .row{justify-content:space-between;flex-wrap:nowrap}#save button{flex:none}
+@media(max-width:820px){#save>.row,#save .row .row{flex-wrap:wrap!important}#app{padding-bottom:190px}}
+</style>
+</head>
+<body>
+<Header />
+<main id="app" style="width:100%;max-width:1200px">
+<a href="/sfsg/tools" class="back-link">← Toolsに戻る</a>
+<div class="row hero">
+ <div><h1>mp3タグ編集</h1><p><span id="lead">mp3の入ったフォルダを開くと、タグの変更を元のファイルに直接保存できます。曲はサーバーに送信されません。</span></p></div>
+ <div class="row"><button id="undo" disabled>元に戻す</button><button id="redo" disabled>やり直す</button><button id="add">mp3を追加</button><button class="go" id="dir">フォルダを開く</button></div>
+</div>
+<ul class="note">
+ <li>元のファイルを書き換えるツールです。大切な曲は、先に別の場所へコピーしてからお使いください。</li>
+ <li>上書き保存は、PCのChrome・Edgeで使えます。その他のブラウザでは、別ファイルとして保存します。</li>
+ <li>利用は自己責任でお願いします。ファイルの破損などの損害には責任を負えません。</li>
+</ul>
+<input type="file" id="files" accept=".mp3,audio/mpeg" multiple hidden><input type="file" id="img" accept="image/*" hidden>
+<div id="msg" role="status" hidden></div>
+
+<div class="cols">
+<section aria-label="曲リスト">
+ <p id="sample" hidden>サンプル曲を表示中です。曲を開くと消えます。</p>
+ <div class="bar"><input id="q" type="search" placeholder="曲名・ファイル名で絞り込み" aria-label="絞り込み"><select id="sort" aria-label="並び順"><option value="add">追加順</option><option value="name">ファイル名順</option><option value="track">トラック順</option><option value="title">曲名順</option></select></div>
+ <div class="row" style="justify-content:space-between"><label id="all-l"><input type="checkbox" id="all"><span id="count"></span></label><button id="rm" style="border-color:transparent">リストから外す</button></div>
+ <ul id="list"></ul>
+ <p id="none" class="small" hidden>表示する曲がありません。</p>
+</section>
+
+<section id="ed" aria-label="タグの編集">
+ <div><h2 id="who"></h2><div class="small" id="info"></div></div>
+ <div id="play"><button id="pp">再生</button><input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="再生位置"><span id="tm" class="small"></span></div>
+ <div class="top">
+  <div class="cov"><button id="art" aria-label="ジャケット画像を選ぶ">画像なし</button><div>
+   <div class="row"><button id="pick">変更</button><button id="noart">削除</button></div>
+   <label class="chk"><input type="checkbox" id="fit" checked>大きい画像は1000pxに縮小</label></div></div>
+  <div class="g" id="f1" style="align-content:start"></div>
+ </div>
+ <div class="g" id="f2"></div>
+ <datalist id="genres"></datalist>
+
+ <div><h2 style="margin-bottom:10px">選択中の曲にまとめて適用</h2><div id="tools">
+  <details open><summary>ファイル名からタグを入れる</summary><div class="in"><input id="p1" aria-label="ファイル名のパターン"><div class="chips" data-for="p1"></div><div class="pv" id="v1"></div><div><button id="a1">タグに反映</button></div></div></details>
+  <details><summary>タグからファイル名を作る</summary><div class="in"><input id="p2" aria-label="作るファイル名のパターン"><div class="chips" data-for="p2"></div><div class="pv" id="v2"></div><div><button id="a2">ファイル名に反映</button></div></div></details>
+  <details><summary>トラック番号を連番にする</summary><div class="in"><p class="small">リストの並び順で番号を振り、総トラック数も入れます。</p><div class="row"><label for="n0">開始番号</label><input id="n0" type="number" min="1" value="1" style="width:6em"><button id="a3">連番を振る</button></div></div></details>
+  <details><summary>文字化けを直す</summary><div class="in"><p class="small">古いShift_JISのタグは読み込み時に自動で直します。それでも化けている曲はここで変換できます。</p><div><button id="a4">文字化けを変換</button></div></div></details>
+ </div></div>
+</section>
+</div>
+
+<div id="save"><div class="row"><span id="st" class="small"></span><div class="row" style="flex-wrap:nowrap"><label class="chk" id="bk-l"><input type="checkbox" id="bk" checked>上書き前にバックアップ</label><button id="sv">保存</button><button id="ow" class="go">上書き保存</button></div></div></div>
+</main>
+<Footer />
+<script is:inline>
+{
+const $=i=>document.getElementById(i);
+/* ---------- ID3 の読み書き ---------- */
+const GEN='Blues|Classic Rock|Country|Dance|Disco|Funk|Grunge|Hip-Hop|Jazz|Metal|New Age|Oldies|Other|Pop|R&B|Rap|Reggae|Rock|Techno|Industrial|Alternative|Ska|Death Metal|Pranks|Soundtrack|Euro-Techno|Ambient|Trip-Hop|Vocal|Jazz+Funk|Fusion|Trance|Classical|Instrumental|Acid|House|Game|Sound Clip|Gospel|Noise|Alternative Rock|Bass|Soul|Punk|Space|Meditative|Instrumental Pop|Instrumental Rock|Ethnic|Gothic|Darkwave|Techno-Industrial|Electronic|Pop-Folk|Eurodance|Dream|Southern Rock|Comedy|Cult|Gangsta|Top 40|Christian Rap|Pop/Funk|Jungle|Native American|Cabaret|New Wave|Psychedelic|Rave|Showtunes|Trailer|Lo-Fi|Tribal|Acid Punk|Acid Jazz|Polka|Retro|Musical|Rock & Roll|Hard Rock'.split('|');
+// ID3v2.2 の3文字IDを v2.3 に置き換える表（本体の形式は同じ）
+const V22={TT1:'TIT1',TT2:'TIT2',TT3:'TIT3',TP1:'TPE1',TP2:'TPE2',TP3:'TPE3',TP4:'TPE4',TCM:'TCOM',TXT:'TEXT',TLA:'TLAN',TCO:'TCON',TAL:'TALB',TPA:'TPOS',TRK:'TRCK',TRC:'TSRC',TYE:'TYER',TDA:'TDAT',TIM:'TIME',TRD:'TRDA',TMT:'TMED',TFT:'TFLT',TBP:'TBPM',TCR:'TCOP',TPB:'TPUB',TEN:'TENC',TSS:'TSSE',TOF:'TOFN',TLE:'TLEN',TSI:'TSIZ',TDY:'TDLY',TKE:'TKEY',TOT:'TOAL',TOA:'TOPE',TOL:'TOLY',TOR:'TORY',TXX:'TXXX',TCP:'TCMP',WAF:'WOAF',WAR:'WOAR',WAS:'WOAS',WCM:'WCOM',WCP:'WCOP',WPB:'WPUB',WXX:'WXXX',COM:'COMM',ULT:'USLT',SLT:'SYLT',UFI:'UFID',GEO:'GEOB',POP:'POPM',CNT:'PCNT',MCI:'MCDI',ETC:'ETCO',PIC:'APIC'};
+const u8=x=>new Uint8Array(x),cat=(...a)=>{const o=u8(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const lat=b=>{let s='';for(const c of b)s+=String.fromCharCode(c);return s},asc=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
+const i32=(b,p)=>(b[p]<<24|b[p+1]<<16|b[p+2]<<8|b[p+3])>>>0,ss=(b,p)=>(b[p]&127)<<21|(b[p+1]&127)<<14|(b[p+2]&127)<<7|b[p+3]&127;
+const w32=n=>u8([n>>>24,n>>>16,n>>>8,n]),wss=n=>u8([n>>21&127,n>>14&127,n>>7&127,n&127]);
+const unsync=b=>{const o=u8(b.length);let n=0;for(let i=0;i<b.length;i++){o[n++]=b[i];if(b[i]===255&&b[i+1]===0)i++}return o.slice(0,n)};
+const dec=(enc,b)=>{try{return new TextDecoder(enc,{fatal:true}).decode(b)}catch{return null}};
+const JP=/[\u3040-\u30ff\u3400-\u9fff\uff01-\uff5e]/g,HK=/[\uff61-\uff9f]/g,cnt=(s,r)=>(s.match(r)||[]).length;
+// 文字コード宣言のない古いタグの推定。force は手動変換のとき
+function legacy(b,force){
+  if(!b.some(c=>c>127))return lat(b);
+  const u=dec('utf-8',b);if(u!==null)return u;
+  const c=['shift_jis','euc-jp'].map(e=>dec(e,b)).filter(s=>s!==null&&!/[\ue000-\uf8ff]/.test(s)).map(s=>[s,cnt(s,JP)-cnt(s,HK)]).sort((a,b)=>b[1]-a[1])[0];
+  if(!c)return lat(b);
+  const hi=b.filter(x=>x>127).length;
+  return force||b.some(x=>x>127&&x<160)||hi>=4&&hi/b.length>.3?c[0]:lat(b);
+}
+const W=new Map([...new TextDecoder('windows-1252').decode(Uint8Array.from({length:32},(_,i)=>128+i))].map((c,i)=>[c,128+i]));
+function repair(s){const o=[];for(const c of s){const n=W.get(c)??c.charCodeAt(0);if(n>255)return s;o.push(n)}return o.some(c=>c>127)?legacy(u8(o),true):s}
+function str(enc,b){
+  if(enc===0)return legacy(b);if(enc===3)return new TextDecoder().decode(b);
+  if(enc===2||b[0]===254&&b[1]===255)return new TextDecoder('utf-16be').decode(b);
+  return new TextDecoder('utf-16le').decode(b);
+}
+function cut(enc,b){ // 終端文字で2つに分ける
+  if(enc===1||enc===2){for(let i=0;i+1<b.length;i+=2)if(!b[i]&&!b[i+1])return[b.subarray(0,i),b.subarray(i+2)]}
+  else{const i=b.indexOf(0);if(i>=0)return[b.subarray(0,i),b.subarray(i+1)]}
+  return[b,u8(0)];
+}
+const clean=s=>s.replace(/\0+$/,'');
+function walk(b,p,ver,size){
+  const fr=[],h=ver===2?6:10;let ok=true;
+  while(p+h<=b.length&&b[p]){
+    const id=lat(b.subarray(p,p+(ver===2?3:4)));
+    if(!/^[A-Z][A-Z0-9 ]+$/.test(id)){ok=false;break}
+    const n=ver===2?b[p+3]<<16|b[p+4]<<8|b[p+5]:size(b,p+4);
+    if(p+h+n>b.length){ok=false;break}
+    fr.push({id,f1:h===10?b[p+8]:0,f2:h===10?b[p+9]:0,body:b.slice(p+h,p+h+n)});p+=h+n;
+  }
+  return{fr,ok};
+}
+function parseTag(b){ // b はヘッダーを含むタグ全体
+  const ver=b[3],hu=b[5]&128;let d=b.subarray(10);
+  if(hu&&ver<4)d=unsync(d);
+  let p=0;if(b[5]&64&&ver>2)p=ver===3?i32(d,0)+4:ss(d,0);
+  let w=walk(d,p,ver,ver===4?ss:i32);
+  if(ver===4&&!w.ok){const a=walk(d,p,ver,i32);if(a.ok||a.fr.length>w.fr.length)w=a} // 旧iTunesのサイズ誤記
+  const out=[];let lost=0;
+  for(const f of w.fr){
+    if(ver===2){
+      const id=V22[f.id];if(!id){lost++;continue}
+      if(id==='APIC'){const t=lat(f.body.subarray(1,4)).toUpperCase();f.body=cat(f.body.subarray(0,1),asc(t==='PNG'?'image/png':'image/jpeg'),u8(1),f.body.subarray(4))}
+      out.push({id,f1:0,f2:0,body:f.body});continue;
+    }
+    const v4=ver===4,locked=f.f2&(v4?12:192);
+    if(locked){if(v4&&hu)f.f2|=2;f.locked=true;out.push(f);continue} // 圧縮・暗号化フレームは触らず残す
+    let x=f.body;
+    if(f.f2&(v4?64:32))x=x.subarray(1);
+    if(v4&&f.f2&1)x=x.subarray(4);
+    if(v4&&(f.f2&2||hu))x=unsync(x);
+    f.body=x.slice();f.f2=0;out.push(f);
+  }
+  return{ver:ver===4?4:3,frames:out,lost,from:ver};
+}
+const TX={title:'TIT2',artist:'TPE1',album:'TALB',albumartist:'TPE2',genre:'TCON',composer:'TCOM',lyricist:'TEXT',bpm:'TBPM'};
+const KEYS=[...Object.keys(TX),'year','track','tracks','disc','discs','comment','lyrics'];
+function values(src){
+  const v={},find=id=>src.frames.find(f=>f.id===id&&!f.locked),
+  t=id=>{const f=find(id);return f&&f.body.length?clean(str(f.body[0],f.body.subarray(1))).split('\0').map(s=>s.replace(/^\ufeff/,'')).filter(Boolean).join('; '):''};
+  for(const k in TX)v[k]=t(TX[k]);
+  v.genre=v.genre.replace(/^\((\d+)\)(.*)$/,(m,n,r)=>r||GEN[n]||m).replace(/^\d+$/,n=>GEN[n]||n);
+  const y=t('TYER'),da=t('TDAT');v.year=t('TDRC')||(y&&/^\d{4}$/.test(da)?`${y}-${da.slice(2)}-${da.slice(0,2)}`:y);
+  [v.track,v.tracks='']=t('TRCK').split('/');[v.disc,v.discs='']=t('TPOS').split('/');
+  const lang=(id,skip)=>{
+    const a=src.frames.filter(f=>f.id===id&&!f.locked&&f.body.length>4).map(f=>{const e=f.body[0],[d,r]=cut(e,f.body.subarray(4));return{f,d:str(e,d),s:clean(str(e,r)).replace(/\r\n?/g,'\n')}});
+    return a.find(x=>!x.d)||a.find(x=>!skip||!/^(iTun|MusicMatch|ID3v1)/i.test(x.d));
+  };
+  const c=lang('COMM',true),l=lang('USLT');src.cf=c?.f;src.lf=l?.f;v.comment=c?.s||'';v.lyrics=l?.s||'';
+  const ps=src.frames.filter(f=>f.id==='APIC'&&!f.locked).map(f=>{const e=f.body[0],[m,r]=cut(0,f.body.subarray(1)),[,d]=cut(e,r.subarray(1));return{f,type:r[0],mime:lat(m),data:d}}).filter(x=>x.data.length>8);
+  const pic=ps.find(x=>x.type===3)||ps[0];src.pf=pic?.f;
+  return{v,pic:pic?mkPic(pic.data):null};
+}
+function mkPic(data){const mime=data[0]===0x89?'image/png':data[0]===0x47?'image/gif':data[0]===0x52?'image/webp':'image/jpeg';return{data,mime,url:URL.createObjectURL(new Blob([data],{type:mime}))}}
+function enc(ver,s){ // [文字コード, 変換, 終端]
+  if(!/[^\x00-\x7f]/.test(s))return[0,asc,u8(1)];
+  if(ver===4)return[3,x=>new TextEncoder().encode(x),u8(1)];
+  return[1,x=>{const o=u8(x.length*2+2);o[0]=255;o[1]=254;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);o[i*2+2]=c;o[i*2+3]=c>>8}return o},u8(2)];
+}
+const tf=(ver,id,s)=>{const[e,f]=enc(ver,s);return{id,f1:0,f2:0,body:cat(u8([e]),f(s))}};
+function build(src,base,v,pic,basePic){
+  const ver=src.ver;let fr=[...src.frames];
+  const put=(ids,...add)=>{let i=fr.findIndex(f=>ids.includes(f.id));if(i<0)i=fr.length;const head=fr.slice(0,i),tail=fr.slice(i).filter(f=>!ids.includes(f.id));fr=[...head,...add.filter(Boolean),...tail]};
+  for(const k in TX)if(v[k]!==base[k]){
+    const old=src.frames.find(f=>f.id===TX[k]),multi=ver===4&&old&&!old.locked&&clean(str(old.body[0],old.body.subarray(1))).includes('\0');
+    put([TX[k]],v[k]&&tf(ver,TX[k],multi?v[k].split('; ').join('\0'):v[k]));
+  }
+  for(const[a,b,id]of[['track','tracks','TRCK'],['disc','discs','TPOS']])if(v[a]!==base[a]||v[b]!==base[b])put([id],(v[a]||v[b])&&tf(ver,id,(v[a]||'0')+(v[b]?'/'+v[b]:'')));
+  if(v.year!==base.year){
+    const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(v.year);
+    put(['TYER','TDRC','TDAT','TIME'],v.year&&(ver===4?tf(4,'TDRC',v.year):tf(3,'TYER',v.year.slice(0,4))),ver===3&&m&&tf(3,'TDAT',m[3]+m[2]));
+  }
+  for(const[k,id,old]of[['comment','COMM',src.cf],['lyrics','USLT',src.lf]])if(v[k]!==base[k]){
+    const[e,f,z]=enc(ver,v[k]),n=v[k]&&{id,f1:0,f2:0,body:cat(u8([e]),old?old.body.slice(1,4):asc('eng'),e===1?u8([255,254]):u8(0),z,f(v[k]))};
+    const i=fr.indexOf(old);if(i>=0)fr.splice(i,1,...(n?[n]:[]));else if(n)fr.push(n);
+  }
+  if(pic!==basePic){
+    fr=fr.filter(f=>f.id!=='APIC'||pic&&f!==src.pf&&!f.locked);
+    if(pic)fr.push({id:'APIC',f1:0,f2:0,body:cat(u8(1),asc(pic.mime),u8([0,3,0]),pic.data)});
+  }
+  if(!fr.length)return u8(0);
+  const body=cat(...fr.flatMap(f=>[asc(f.id),ver===4?wss(f.body.length):w32(f.body.length),u8([f.f1,f.f2]),f.body]),u8(1024));
+  return cat(asc('ID3'),u8([ver,0,0]),wss(body.length),body);
+}
+function mpeg(b,size){ // 最初のフレームから長さとビットレートを求める
+  const BR={11:[32,64,96,128,160,192,224,256,288,320,352,384,416,448],12:[32,48,56,64,80,96,112,128,160,192,224,256,320,384],13:[32,40,48,56,64,80,96,112,128,160,192,224,256,320],21:[32,48,56,64,80,96,112,128,144,160,176,192,224,256],22:[8,16,24,32,40,48,56,64,80,96,112,128,144,160]};BR[23]=BR[22];
+  const head=p=>{
+    if(b[p]!==255||(b[p+1]&224)!==224)return;
+    const vb=b[p+1]>>3&3,lb=b[p+1]>>1&3,bi=b[p+2]>>4,si=b[p+2]>>2&3;if(vb===1||!lb||!bi||bi===15||si===3)return;
+    const v=vb===3?1:2,l=4-lb,br=BR[v*10+l][bi-1],sr=[44100,48000,32000][si]/(vb===3?1:vb===2?2:4),n=l===1?384:l===3&&v===2?576:1152,mono=b[p+3]>>6===3;
+    return{v,br,sr,n,mono,len:l===1?(Math.floor(12e3*br/sr)+(b[p+2]>>1&1))*4:Math.floor(n/8*br*1e3/sr)+(b[p+2]>>1&1)};
+  };
+  for(let p=0;p+200<b.length;p++){
+    const h=head(p);if(!h||p+h.len+4<b.length&&!head(p+h.len))continue;
+    let q=p+4+(h.v===1?h.mono?17:32:h.mono?9:17),fr=0;const t=lat(b.subarray(q,q+4));
+    if((t==='Xing'||t==='Info')&&b[q+7]&1)fr=i32(b,q+8);else if(lat(b.subarray(p+36,p+40))==='VBRI')fr=i32(b,p+50);
+    const dur=fr?fr*h.n/h.sr:(size-p)*8/(h.br*1e3);
+    return{dur,br:fr?Math.round(size*8/dur/1e3):h.br,vbr:t==='Xing'||!!fr&&t!=='Info',sr:h.sr,mono:h.mono};
+  }
+}
+const bytes=async b=>u8(await b.arrayBuffer());
+let uid=0;
+async function load(file,sample){
+  const h=await bytes(file.slice(0,10));let start=0,src={ver:3,frames:[],lost:0,from:0};
+  if(lat(h.subarray(0,3))==='ID3'&&h[3]>=2&&h[3]<=4){
+    const n=10+ss(h,6);start=Math.min(file.size,n+(h[3]===4&&h[5]&16?10:0));
+    src=parseTag(await bytes(file.slice(0,Math.min(n,file.size))));
+  }
+  let end=file.size;const tail=await bytes(file.slice(Math.max(start,end-160))),o=tail.length-128;
+  const{v,pic}=values(src),base={...v};
+  // 読み込み時に文字コードを直した項目は、保存時に必ず書き直す
+  const bad=f=>f&&!f.locked&&f.body[0]===0&&f.body.some(c=>c>127)&&legacy(f.body.subarray(1))!==lat(f.body.subarray(1));let fixed=false;
+  for(const k of KEYS){const f=k==='comment'?src.cf:k==='lyrics'?src.lf:src.frames.find(f=>f.id===TX[k]);if(bad(f)){base[k]='\0';fixed=true}}
+  if(o>=0&&lat(tail.subarray(o,o+3))==='TAG'){
+    end-=128;src.v1=true;const s=(a,n)=>{const x=tail.subarray(o+a,o+a+n),z=x.indexOf(0);return legacy(z<0?x:x.subarray(0,z)).trim()};
+    const t={title:s(3,30),artist:s(33,30),album:s(63,30),year:s(93,4),comment:s(97,30),genre:GEN[tail[o+127]]||'',track:!tail[o+125]&&tail[o+126]?String(tail[o+126]):''};
+    for(const k in t)if(!v[k])v[k]=t[k];
+  }
+  const e=tail.length-(src.v1?128:0)-32;src.ape=e>=0&&lat(tail.subarray(e,e+8))==='APETAGEX';
+  const au=mpeg(await bytes(file.slice(start,Math.min(end,start+65536))),end-start);
+  if(!au&&!src.from)throw Error('mp3ではありません');
+  const val=Object.freeze({...v,name:file.name.replace(/\.mp3$/i,'')});
+  return{id:++uid,file,sample,src,base,basePic:pic,start,end,au,val,pic,sv:val,sp:pic,fixed};
+}
+const output=t=>new Blob([build(t.src,t.base,t.val,t.pic,t.basePic),t.file.slice(t.start,t.end)],{type:'audio/mpeg'});
+/* ---------- ZIP（無圧縮） ---------- */
+const CT=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n});
+async function zip(items){
+  const parts=[],dir=[];let off=0;const d=new Date(),tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,dt=d.getFullYear()-1980<<9|d.getMonth()+1<<5|d.getDate();
+  const le=(...a)=>u8(a.flatMap(([n,w])=>Array.from({length:w},(_,i)=>n>>>8*i&255)));
+  for(const{name,blob}of items){
+    const b=await bytes(blob),n=new TextEncoder().encode(name);let c=-1;for(let i=0;i<b.length;i++)c=CT[(c^b[i])&255]^c>>>8;c=~c>>>0;
+    const m=le([20,2],[2048,2],[0,2],[tm,2],[dt,2],[c,4],[b.length,4],[b.length,4],[n.length,2],[0,2]);
+    parts.push(le([0x04034b50,4]),m,n,blob);dir.push(le([0x02014b50,4],[20,2]),m,le([0,2],[0,2],[0,2],[0,4],[off,4]),n);off+=30+n.length+b.length;
+  }
+  const size=dir.reduce((a,x)=>a+x.length,0);
+  return new Blob([...parts,...dir,le([0x06054b50,4],[0,4],[items.length,2],[items.length,2],[size,4],[off,4],[0,2])],{type:'application/zip'});
+}
+/* ---------- 画面 ---------- */
+let T=[],sel=new Set(),undo=[],redo=[],last='',lastAt=0,anchor=null;const rows=new Map();
+const FL=[['title','曲名','','f1'],['artist','アーティスト','','f1'],['album','アルバム','','f1'],['track','トラック','h','f1','tracks'],['disc','ディスク','h','f1','discs'],
+['albumartist','アルバムアーティスト','h','f2'],['genre','ジャンル','h','f2'],['composer','作曲者','h','f2'],['lyricist','作詞者','h','f2'],['year','年','q','f2'],['bpm','BPM','q','f2'],['comment','コメント','h c','f2'],['name','ファイル名（.mp3は自動で付きます）','','f2'],['lyrics','歌詞','','f2']];
+for(const[k,l,c,box,k2]of FL){
+  const num=/^(track|disc|bpm)$/.test(k)?' inputmode="numeric"':'';
+  $(box).insertAdjacentHTML('beforeend',`<div class="f ${c}"><label for="i-${k}">${l}</label>${k==='lyrics'?`<textarea id="i-${k}" rows="7"></textarea>`:k2?`<div class="pair"><input id="i-${k}"${num}><span>/</span><input id="i-${k2}"${num} aria-label="${l}の総数"></div>`:`<input id="i-${k}"${num}${k==='genre'?' list="genres"':''} autocomplete="off">`}</div>`);
+}
+$('genres').innerHTML=['J-Pop','アニメ','ボーカロイド',...GEN].map(g=>`<option value="${g.replace(/&/g,'&amp;')}">`).join('');
+const F=[...KEYS,'name'],mmss=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
+const dirty=t=>t.fixed||t.pic!==t.sp||F.some(k=>t.val[k]!==t.sv[k]);
+let mt;const say=(s,ms)=>{$('msg').textContent=s;$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,ms||4500)};
+const shown=()=>{
+  const q=$('q').value.trim().toLowerCase(),s=$('sort').value,a=T.filter(t=>!q||[t.val.title,t.val.artist,t.val.album,t.val.name].join('\n').toLowerCase().includes(q));
+  const c=(x,y)=>x.localeCompare(y,'ja',{numeric:true});
+  if(s==='name')a.sort((x,y)=>c(x.val.name,y.val.name));if(s==='title')a.sort((x,y)=>c(x.val.title,y.val.title));
+  if(s==='track')a.sort((x,y)=>(+x.val.disc||1)-(+y.val.disc||1)||(+x.val.track||999)-(+y.val.track||999));
+  return a;
+};
+const picked=()=>{const v=shown().filter(t=>sel.has(t.id));return v.concat(T.filter(t=>sel.has(t.id)&&!v.includes(t)))};
+function rowOf(t){
+  let li=rows.get(t.id);
+  if(!li){
+    li=document.createElement('li');li.innerHTML='<label><input type="checkbox"></label><button><span class="th"></span><span><b></b><span class="s"></span><span class="s"></span></span><span class="r"><span></span><br><span class="d"></span></span></button>';
+    li.querySelector('input').onchange=e=>{e.target.checked?sel.add(t.id):sel.delete(t.id);anchor=t.id;refresh()};
+    li.querySelector('button').onclick=e=>{
+      const a=shown().map(x=>x.id);
+      if(e.shiftKey&&a.includes(anchor)){const[i,j]=[a.indexOf(anchor),a.indexOf(t.id)].sort((x,y)=>x-y);sel=new Set(a.slice(i,j+1))}
+      else{if(e.ctrlKey||e.metaKey)sel.has(t.id)?sel.delete(t.id):sel.add(t.id);else sel=new Set([t.id]);anchor=t.id}
+      refresh();
+    };
+    rows.set(t.id,li);
+  }
+  const[b]=li.getElementsByTagName('b'),s=li.querySelectorAll('.s'),th=li.querySelector('.th'),r=li.querySelectorAll('.r span'),on=sel.has(t.id);
+  b.textContent=t.val.title||'（曲名なし）';s[0].textContent=[t.val.artist,t.val.album].filter(Boolean).join(' ／ ')||'アーティスト未入力';s[1].textContent=t.val.name+'.mp3';
+  th.style.backgroundImage=t.pic?`url(${t.pic.url})`:'';th.textContent=t.pic?'':t.val.track||'';
+  r[0].textContent=t.au?mmss(t.au.dur):'';r[1].textContent=dirty(t)?'変更あり':'';
+  li.classList.toggle('on',on);const c=li.querySelector('input');c.checked=on;c.setAttribute('aria-label',(t.val.title||t.val.name)+'を選択');
+  return li;
+}
+function list(){const a=shown();$('list').replaceChildren(...a.map(rowOf));$('none').hidden=!!a.length}
+function status(){
+  const p=picked(),a=shown(),n=T.filter(dirty).length;
+  $('count').textContent=`${T.length}曲中 ${p.length}曲を選択`;$('all').checked=a.length>0&&a.every(t=>sel.has(t.id));$('all').indeterminate=!$('all').checked&&p.length>0;
+  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('rm').disabled=!p.length;$('sample').hidden=!T.some(t=>t.sample);
+  $('st').textContent=n?`未保存の変更 ${n}曲`:'未保存の変更なし';
+  $('sv').disabled=!p.length||busy;$('sv').textContent=p.length>1?`選択した${p.length}曲をZIPで別に保存`:'別ファイルで保存';
+  const o=T.filter(t=>t.h&&dirty(t)).length;$('ow').disabled=!o||busy;if(!armed)$('ow').textContent=busy?'保存中…':o?`変更した${o}曲を上書き保存`:'上書き保存';
+}
+function form(skip){
+  const p=picked(),one=p.length===1?p[0]:null;
+  $('who').textContent=one?one.val.title||one.val.name:p.length?`${p.length}曲をまとめて編集`:'曲を選んでください';
+  $('info').textContent=one?[one.au&&`${one.au.br}kbps${one.au.vbr?'（VBR）':''}`,one.au&&`${one.au.sr/1000}kHz ${one.au.mono?'モノラル':'ステレオ'}`,one.file.size<1e6?Math.ceil(one.file.size/1e3)+'KB':(one.file.size/1e6).toFixed(1)+'MB',one.src.from?`ID3v2.${one.src.from}`:one.src.v1?'ID3v1のみ':'タグなし',one.fixed&&'文字化けを自動修正（保存すると反映）',one.h&&!one.dir&&'ファイル名の変更はフォルダから開いた曲だけ',one.src.ape&&'APEタグあり（そのまま残します）',one.src.lost&&`未対応の古い項目${one.src.lost}件は保存時に消えます`].filter(Boolean).join('、'):p.length?'入力した項目だけが、選択中のすべての曲に反映されます。':'';
+  for(const k of F){
+    const e=$('i-'+k);e.disabled=!p.length||k==='name'&&(!one||!!one.h&&!one.dir);if(e===skip)continue;
+    const same=p.every(t=>t.val[k]===p[0].val[k]);e.value=p.length&&same?p[0].val[k]:'';e.placeholder=p.length&&!same?k==='name'?'1曲だけ選ぶと変更できます':'曲ごとに異なる値':k==='year'?'2027':'';
+  }
+  const pic=p.length&&p.every(t=>t.pic===p[0].pic||t.pic&&p[0].pic&&t.pic.data.length===p[0].pic.data.length)?p[0].pic:null,mix=!pic&&p.some(t=>t.pic);
+  $('art').style.backgroundImage=pic?`url(${pic.url})`:'';$('art').className=pic?'has':'';$('art').textContent=mix?'曲ごとに異なる画像':'画像なし';
+  $('art').disabled=$('pick').disabled=!p.length;$('noart').disabled=!pic&&!mix;
+  for(const i of['a1','a2','a3','a4'])$(i).disabled=!p.length;
+  $('play').hidden=!one;if(one?.id!==cur){stop();cur=one?.id;$('tm').textContent=one?.au?mmss(one.au.dur):''}
+  preview();
+}
+function refresh(){for(const t of T)if(rows.has(t.id))rowOf(t);form();status()}
+// 変更はすべてここを通す（元に戻す用の履歴つき）
+const snap=()=>new Map(T.map(t=>[t.id,[t.val,t.pic]]));
+function edit(ts,fn,tag=''){
+  const key=tag&&tag+[...sel],now=Date.now(),before=snap();let n=0;
+  for(const t of ts){const r=fn(t);if(!r)continue;const{pic,...v}=r;if(pic!==undefined&&pic!==t.pic){t.pic=pic;n++}if(Object.keys(v).some(k=>v[k]!==t.val[k])){t.val=Object.freeze({...t.val,...v});n++}}
+  if(!n)return 0;
+  if(!(key&&key===last&&now-lastAt<1500)){undo.push(before);if(undo.length>100)undo.shift()}
+  last=key;lastAt=now;redo=[];return n;
+}
+function step(from,to){if(!from.length)return;to.push(snap());const s=from.pop();for(const t of T){const x=s.get(t.id);if(x)[t.val,t.pic]=x}last='';list();form();status()}
+$('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo);
+for(const k of F)$('i-'+k).oninput=e=>{const p=picked();edit(p,()=>({[k]:e.target.value}),k);p.forEach(rowOf);form(e.target);status()};
+/* 追加 */
+async function add(fs){
+  const ok=[],bad=[];let n=0;
+  for(const x of fs){
+    const f=x.h?await x.h.getFile().catch(()=>null):x;if(!f||!/\.mp3$/i.test(f.name)){bad.push(x.h?.name||x.name);continue}
+    try{const t=await load(f);if(x.h)Object.assign(t,x);ok.push(t)}catch{bad.push(f.name)}
+    if(++n%20===0)say(`読み込み中… ${n} / ${fs.length}曲`);
+  }
+  if(ok.length){if(T.some(t=>t.sample)){T=[];sel.clear();rows.clear();undo=[];redo=[]}T.push(...ok);$('q').value='';const first=shown().find(t=>ok.includes(t));sel=new Set([first.id]);anchor=first.id;list();refresh()}
+  if(bad.length)say(`読み込めなかったファイル: ${bad.slice(0,3).join('、')}${bad.length>3?` ほか${bad.length-3}件`:''}`);else if(ok.length)say(`${ok.length}曲を追加しました`);
+}
+/* フォルダ・ファイルへの直接アクセス（PC版 Chrome / Edge） */
+const FS=!!window.showDirectoryPicker,BK='_タグ編集バックアップ';
+if(!FS){$('dir').hidden=$('ow').hidden=$('bk-l').hidden=true;$('add').className=$('sv').className='go';$('lead').textContent='このブラウザでは上書き保存を使えません。上書きするには、PCのChromeかEdgeで開いてください。別ファイルとしての保存はできます。'}
+async function openDir(root){
+  if(T.some(t=>!t.sample&&dirty(t)))return say('未保存の変更があります。保存するか、リストから外してから開いてください');
+  const a=[],go=async(d,path)=>{for await(const h of d.values()){if(h.kind==='file'){if(/\.mp3$/i.test(h.name)&&!h.name.startsWith('._'))a.push({h,dir:d,root,path})}else if(h.name!==BK)await go(h,[...path,h.name])}};
+  say('フォルダを読み込み中…');
+  try{await go(root,[])}catch{return say('フォルダを読み込めませんでした')}
+  if(!a.length)return say('このフォルダにmp3は見つかりませんでした');
+  a.sort((x,y)=>(x.path.join('/')+'/'+x.h.name).localeCompare(y.path.join('/')+'/'+y.h.name,'ja',{numeric:true}));
+  T=[];sel.clear();rows.clear();undo=[];redo=[];await add(a);
+}
+async function addHandles(hs){
+  const a=[];for(const h of hs){let dup=false;for(const t of T)if(t.h&&await t.h.isSameEntry(h)){dup=true;break}if(!dup)a.push({h})}
+  a.length?add(a):say('すでにリストにあります');
+}
+$('dir').onclick=async()=>{let d;try{d=await showDirectoryPicker({id:'mp3tag',mode:'readwrite'})}catch(e){if(e.name!=='AbortError')say('このフォルダは開けませんでした');return}openDir(d)};
+$('add').onclick=async()=>{
+  if(!FS)return $('files').click();
+  try{addHandles(await showOpenFilePicker({id:'mp3tag',multiple:true,types:[{description:'mp3',accept:{'audio/mpeg':['.mp3']}}]}))}catch(e){if(e.name!=='AbortError')say('ファイルを開けませんでした')}
+};$('files').onchange=e=>{add([...e.target.files]);e.target.value=''};
+$('rm').onclick=()=>{const p=picked(),n=p.filter(t=>dirty(t)&&!t.sample).length;if(n&&$('rm').dataset.c!=='1'){$('rm').dataset.c='1';$('rm').textContent=`未保存${n}曲ごと外す`;setTimeout(()=>{$('rm').dataset.c='';$('rm').textContent='リストから外す'},4000);return}
+  $('rm').dataset.c='';$('rm').textContent='リストから外す';T=T.filter(t=>!sel.has(t.id));p.forEach(t=>rows.delete(t.id));sel.clear();list();refresh()};
+$('all').onchange=e=>{sel=new Set(e.target.checked?shown().map(t=>t.id):[]);refresh()};
+$('q').oninput=()=>{list();status()};$('sort').onchange=()=>{list();preview()};
+async function dropped(dt){
+  const out=[],go=async en=>{if(en.isFile)out.push(await new Promise((r,j)=>en.file(r,j)));else{const rd=en.createReader();for(;;){const a=await new Promise((r,j)=>rd.readEntries(r,j));if(!a.length)break;for(const x of a)await go(x)}}};
+  const plain=[...dt.files],es=[...dt.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean);
+  if(!es.some(e=>e.isDirectory))return plain;
+  for(const e of es)await go(e);return out.filter(f=>/\.mp3$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true}));
+}
+let dg;addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag');clearTimeout(dg);dg=setTimeout(()=>document.body.classList.remove('drag'),200)});
+addEventListener('drop',async e=>{e.preventDefault();
+  if(FS&&![...e.dataTransfer.files].some(f=>f.type.startsWith('image/'))){
+    const hs=(await Promise.all([...e.dataTransfer.items].filter(i=>i.kind==='file').map(i=>i.getAsFileSystemHandle()))).filter(Boolean),d=hs.find(h=>h.kind==='directory');
+    if(d)openDir(d);else if(hs.length)addHandles(hs);return;
+  }
+  const fs=await dropped(e.dataTransfer);if(fs.length===1&&fs[0].type.startsWith('image/'))cover(fs[0]);else if(fs.length)add(fs)});
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();cover(f)}});
+/* ジャケット */
+async function cover(f){
+  const p=picked();if(!p.length)return say('先に曲を選んでください');
+  try{
+    const bm=await createImageBitmap(f),k=$('fit').checked?Math.min(1,1000/Math.max(bm.width,bm.height)):1;let data;
+    if(k===1&&/^image\/(jpeg|png)$/.test(f.type))data=await bytes(f);
+    else{const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);data=await bytes(await new Promise(r=>c.toBlob(r,'image/jpeg',.9)))}
+    const pic=mkPic(data);edit(p,()=>({pic}));refresh();say(`${p.length}曲にジャケットを設定しました`);
+  }catch{say('この画像は読み込めませんでした')}
+}
+$('art').onclick=$('pick').onclick=()=>$('img').click();$('img').onchange=e=>{if(e.target.files[0])cover(e.target.files[0]);e.target.value=''};
+$('noart').onclick=()=>{edit(picked(),()=>({pic:null}));refresh()};
+/* 一括ツール */
+const TK={track:'トラック番号',title:'曲名',artist:'アーティスト',album:'アルバム',albumartist:'アルバムアーティスト',disc:'ディスク番号',year:'年'};
+const LS={get:k=>{try{return localStorage.getItem(k)}catch{}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const jp=s=>Object.entries(TK).reduce((a,[k,l])=>a.replaceAll(`{${l}}`,`\u0001${k}\u0001`),s);
+for(const[id,d]of[['p1','{トラック番号} {曲名}'],['p2','{トラック番号} {曲名}']]){
+  $(id).value=LS.get('mp3tag-'+id)||d;$(id).oninput=()=>{LS.set('mp3tag-'+id,$(id).value);preview()};
+  const box=document.querySelector(`[data-for=${id}]`);box.innerHTML=Object.values(TK).map(l=>`<button>${l}</button>`).join('');
+  box.onclick=e=>{if(e.target.tagName!=='BUTTON')return;const i=$(id),s=i.selectionStart??i.value.length;i.setRangeText(`{${e.target.textContent}}`,s,i.selectionEnd??s,'end');i.dispatchEvent(new Event('input'));i.focus()};
+}
+function fromName(t){
+  const ks=[],re=jp($('p1').value).split('\u0001').map((s,i)=>i%2?(ks.push(s),/^(track|disc)$/.test(s)?'(\\d+)':s==='year'?'(\\d{4})':'(.+?)'):s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')).join('');
+  if(!ks.length)return null;const m=new RegExp('^\\s*'+re+'\\s*$','u').exec(t.val.name);if(!m)return null;
+  return Object.fromEntries(ks.map((k,i)=>[k,/^(track|disc)$/.test(k)?String(+m[i+1]):m[i+1].trim()]));
+}
+function toName(t){
+  let miss=false;const s=jp($('p2').value).split('\u0001').map((s,i)=>{if(!(i%2))return s;let v=t.val[s];if(!v)miss=true;if(s==='track'&&v)v=v.padStart(2,'0');return v}).join('');
+  return miss||!s.trim()?null:safe(s);
+}
+const safe=s=>s.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().replace(/\.+$/,'').slice(0,180)||'無題';
+function preview(){
+  const t=picked()[0];if(!t){$('v1').textContent=$('v2').textContent='曲を選ぶと、ここに結果の例が出ます。';return}
+  const r=fromName(t);$('v1').textContent=`${t.val.name} → `+(r?Object.entries(r).map(([k,v])=>`${TK[k]}「${v}」`).join('、'):'パターンに合いません');
+  const n=toName(t);$('v2').textContent=n?n+'.mp3':'必要なタグが空の曲があるため、この曲の名前は変わりません。';
+}
+const tool=(id,fn,done)=>$(id).onclick=()=>{const p=picked(),n=p.length;let hit=0;edit(p,(t)=>{const r=fn(t,p.indexOf(t),n);if(r)hit++;return r});list();refresh();say(done(hit,n))};
+const part=(h,n)=>h<n?`（${n-h}曲は対象外）`:'';
+tool('a1',fromName,(h,n)=>`${h}曲のタグに反映しました${part(h,n)}`);
+tool('a2',t=>{const n=(!t.h||t.dir)&&toName(t);return n&&{name:n}},(h,n)=>`${h}曲のファイル名に反映しました${part(h,n)}`);
+tool('a3',(t,i,n)=>{const s=Math.max(1,+$('n0').value||1);return{track:String(s+i),tracks:String(s+n-1)}},h=>`${h}曲に番号を振りました`);
+tool('a4',t=>{const o={};for(const k of KEYS){const r=repair(t.val[k]);if(r!==t.val[k])o[k]=r}return Object.keys(o).length?o:null},h=>h?`${h}曲の文字化けを変換しました`:'変換できる文字化けは見つかりませんでした');
+/* 試聴 */
+const au=new Audio();let cur,url;
+function stop(){au.pause();if(url)URL.revokeObjectURL(url);url=null;au.removeAttribute('src');$('pp').textContent='再生';$('seek').value=0}
+$('pp').onclick=()=>{const t=T.find(t=>t.id===cur);if(!t)return;if(!url){url=URL.createObjectURL(t.file.slice(t.start,t.end,'audio/mpeg'));au.src=url}au.paused?au.play().catch(()=>say('この曲は再生できませんでした')):au.pause()};
+au.onplay=()=>$('pp').textContent='停止';au.onpause=()=>$('pp').textContent='再生';
+au.ontimeupdate=()=>{if(au.duration){$('seek').value=au.currentTime/au.duration;$('tm').textContent=mmss(au.currentTime)+' / '+mmss(au.duration)}};
+$('seek').oninput=e=>{if(au.duration)au.currentTime=e.target.value*au.duration};
+/* 保存 */
+let busy=false,armed=false;
+async function give(filename,data){
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+async function save(){
+  const p=picked();if(!p.length||busy)return;busy=true;status();const was=p.map(t=>[t,t.val,t.pic]);
+  try{
+    if(p.length===1)await give(safe(p[0].val.name)+'.mp3',output(p[0]));
+    else{const used=new Set(),it=p.map(t=>{const b=safe(t.val.name);let n=b,i=2;while(used.has(n.toLowerCase()))n=`${b} (${i++})`;used.add(n.toLowerCase());return{name:n+'.mp3',blob:output(t)}});await give('mp3タグ編集済み.zip',await zip(it))}
+    for(const[t,v,c]of was)if(!t.h){t.sv=v;t.sp=c;t.fixed=false}say(`${p.length}曲を別ファイルに書き出しました`);
+  }catch(e){say('保存できませんでした。元のファイルが移動・変更されていないか確認してください')}
+  busy=false;refresh();
+}
+$('sv').onclick=save;
+const same=(a,b)=>a.normalize('NFC').toLowerCase()===b.normalize('NFC').toLowerCase();
+async function write(h,blob){const w=await h.createWritable();try{await w.write(blob);await w.close()}catch(e){await w.abort().catch(()=>{});throw e}if((await h.getFile()).size!==blob.size)throw Error('書き込みを確認できませんでした')}
+async function one(t,stamp){ // 1曲を上書き。失敗しても元ファイルは残る
+  const v=t.val,c=t.pic,now=await t.h.getFile();
+  if(now.lastModified!==t.file.lastModified||now.size!==t.file.size)throw Error('ほかのアプリで変更されています。開き直してください');
+  const nm=safe(v.name)+'.mp3',ren=t.dir&&v.name!==t.h.name.replace(/\.mp3$/i,'')&&!same(nm,t.h.name);
+  if(ren){let hit=true;try{await t.dir.getFileHandle(nm)}catch(e){if(e.name!=='NotFoundError'&&e.name!=='TypeMismatchError')throw e;hit=e.name!=='NotFoundError'}if(hit)throw Error(`「${nm}」がすでにあります`)}
+  if(stamp&&t.root){let d=t.root;for(const n of[BK,stamp,...t.path])d=await d.getDirectoryHandle(n,{create:true});await write(await d.getFileHandle(t.h.name,{create:true}),now)}
+  const blob=output(t);
+  if(ren){
+    const h=await t.dir.getFileHandle(nm,{create:true});
+    try{await write(h,blob)}catch(e){await t.dir.removeEntry(nm).catch(()=>{});throw e}
+    const old=t.h.name;t.h=h;await t.dir.removeEntry(old);
+  }else await write(t.h,blob);
+  const n=await load(await t.h.getFile());
+  const keepV=t.val!==v,keepP=t.pic!==c;
+  Object.assign(t,{file:n.file,src:n.src,base:n.base,basePic:n.basePic,start:n.start,end:n.end,au:n.au,sv:n.val,sp:n.pic,fixed:false});
+  if(!keepV)t.val=n.val;if(!keepP)t.pic=n.pic;
+}
+async function overwrite(){
+  const p=T.filter(t=>t.h&&dirty(t));if(!p.length||busy)return;
+  const nobk=$('bk').checked?p.filter(t=>!t.root).length:p.length;
+  if(nobk&&!armed){armed=true;$('ow').textContent=`バックアップなし${nobk}曲。もう一度押すと上書き`;setTimeout(()=>{armed=false;status()},5000);return}
+  armed=false;busy=true;status();stop();
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),stamp=$('bk').checked&&`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+  let ok=0;const ng=[],asked=new Map();
+  for(const t of p){
+    try{
+      const k=t.root||t.h;if(!asked.has(k))asked.set(k,!k.requestPermission||await k.requestPermission({mode:'readwrite'})==='granted');
+      if(!asked.get(k))throw Error('書き込みが許可されていません');
+      await one(t,stamp);ok++;if(p.length>5)say(`上書き中… ${ok} / ${p.length}曲`);
+    }catch(e){ng.push(`${t.h.name}: ${/[ぁ-ん]/.test(e.message)?e.message:'書き込めませんでした'}`)}
+  }
+  busy=false;list();refresh();
+  say(ng.length?`${ok}曲を上書き、${ng.length}曲は未保存。${ng.slice(0,2).join('、')}`:`${ok}曲を上書き保存しました`,ng.length?12000:0);
+}
+$('ow').onclick=overwrite;
+addEventListener('keydown',e=>{
+  const m=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),tagInput=!/^(q|p1|p2|n0)$/.test(e.target.id||'');
+  if(m&&k==='s'){e.preventDefault();FS?overwrite():save()}
+  else if(m&&k==='z'&&tagInput&&!e.isComposing){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}
+  else if(m&&k==='y'&&tagInput){e.preventDefault();step(redo,undo)}
+  else if(/^Arrow(Up|Down)$/.test(e.key)&&e.target.closest?.('#list button')){const s=e.target.closest('li')[e.key==='ArrowUp'?'previousElementSibling':'nextElementSibling'];if(s){e.preventDefault();const b=s.querySelector('button');b.focus();b.click()}}
+});
+addEventListener('beforeunload',e=>{if(T.some(t=>!t.sample&&dirty(t)))e.preventDefault()});
+/* サンプル */
+(async()=>{
+  const a=Uint8Array.from(atob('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'),c=>c.charCodeAt(0)),c=document.createElement('canvas');c.width=c.height=400;const x=c.getContext('2d');
+  x.fillStyle='#1740e0';x.fillRect(0,0,400,400);x.fillStyle='#ffd61f';x.beginPath();x.arc(270,150,90,0,7);x.fill();
+  for(const[y,f]of[[235,'#0f2ba3'],[290,'#0a1e78'],[340,'#06124d']]){x.fillStyle=f;x.beginPath();x.moveTo(0,y+20);x.bezierCurveTo(110,y-45,240,y+75,400,y);x.lineTo(400,400);x.lineTo(0,400);x.fill()}
+  const pic=mkPic(await bytes(await new Promise(r=>c.toBlob(r,'image/png')))),e=Object.fromEntries(KEYS.map(k=>[k,'']));
+  const mk=(n,v,p)=>load(new File([build({ver:3,frames:[]},e,{...e,...v},p,null),a],n+'.mp3'),true);
+  const al={artist:'サンプル楽団',album:'夜の港',year:'2027',genre:'J-Pop',tracks:'3'};
+  const s=[await mk('01 灯台まで',{...al,title:'灯台まで',track:'1',composer:'サンプル楽団',lyricist:'サンプル太郎'},pic),await mk('02 波の音',{...al,title:'波の音',track:'2'},pic),await mk('03 朝の市場',{},null)];
+  if(T.length)return;T=s;sel=new Set([s[0].id]);list();refresh();
+})();
+list();form();status();
+}
+</script>
+</body>
+</html>
