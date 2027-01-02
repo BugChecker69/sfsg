@@ -138,7 +138,8 @@
     grid-template-columns: repeat(6, 1fr);
     gap: 4px;
   }
-  .pref-badge {
+  /* スクリプトで後から作る要素なので、:global を付けないと適用されない */
+  :global(.pref-badge) {
     padding: 6px 2px;
     font-size: 11px;
     text-align: center;
@@ -150,17 +151,17 @@
     user-select: none;
     transition: 0.15s;
   }
-  .pref-badge:hover {
+  :global(.pref-badge:hover) {
     filter: brightness(1.2);
   }
-  .pref-badge.cleared {
+  :global(.pref-badge.cleared) {
     background: #1b5e20;
     color: #fff;
     border-color: #4caf50;
     font-weight: bold;
     box-shadow: 0 0 4px rgba(76, 175, 80, 0.4);
   }
-  .pref-badge.current {
+  :global(.pref-badge.current) {
     outline: 2px solid #ffca28;
   }
 </style>

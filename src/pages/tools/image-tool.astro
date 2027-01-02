@@ -276,6 +276,19 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 			let workCanvas = document.createElement('canvas');
 			let workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
 
+			// モザイクをかける前の画像。「モザイクをリセット」で使う
+			const baseCanvas = document.createElement('canvas');
+			function saveBase() {
+				baseCanvas.width = workCanvas.width;
+				baseCanvas.height = workCanvas.height;
+				baseCanvas.getContext('2d').drawImage(workCanvas, 0, 0);
+			}
+
+			// 表示上の座標を、元画像（workCanvas）の座標に直す倍率
+			function workScale() {
+				return { x: workCanvas.width / currentWidth, y: workCanvas.height / currentHeight };
+			}
+
 			let currentMode = 'mosaic';
 			let cropAspect = 'free';
 			let isDragging = false;
@@ -429,6 +442,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 					workCanvas.width = w;
 					workCanvas.height = h;
 					workCtx.drawImage(img, 0, 0, w, h);
+					saveBase();
 
 					resizeWidthInput.value = w;
 					resizeHeightInput.value = h;
@@ -484,21 +498,28 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 			}
 
 			window.onSizeInput = function(changed) {
+				const oldWidth = currentWidth;
+				const oldHeight = currentHeight;
 				if (changed === 'width') {
 					const w = parseInt(resizeWidthInput.value);
 					if (w > 0) {
 						currentWidth = w;
-						currentHeight = Math.round(w / aspectRatio);
+						currentHeight = Math.max(1, Math.round(w / aspectRatio));
 						resizeHeightInput.value = currentHeight;
 					}
 				} else {
 					const h = parseInt(resizeHeightInput.value);
 					if (h > 0) {
 						currentHeight = h;
-						currentWidth = Math.round(h * aspectRatio);
+						currentWidth = Math.max(1, Math.round(h * aspectRatio));
 						resizeWidthInput.value = currentWidth;
 					}
 				}
+				// 切り抜き範囲も同じ倍率で動かし、指定した場所がずれないようにする
+				cropBox.x *= currentWidth / oldWidth;
+				cropBox.w *= currentWidth / oldWidth;
+				cropBox.y *= currentHeight / oldHeight;
+				cropBox.h *= currentHeight / oldHeight;
 				redrawCanvas();
 			};
 
@@ -517,10 +538,11 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 			}
 
 			function applyMosaic(x1, y1, x2, y2) {
-				const minX = Math.max(0, Math.floor(Math.min(x1, x2)));
-				const minY = Math.max(0, Math.floor(Math.min(y1, y2)));
-				const maxX = Math.min(workCanvas.width, Math.ceil(Math.max(x1, x2)));
-				const maxY = Math.min(workCanvas.height, Math.ceil(Math.max(y1, y2)));
+				const scale = workScale();
+				const minX = Math.max(0, Math.floor(Math.min(x1, x2) * scale.x));
+				const minY = Math.max(0, Math.floor(Math.min(y1, y2) * scale.y));
+				const maxX = Math.min(workCanvas.width, Math.ceil(Math.max(x1, x2) * scale.x));
+				const maxY = Math.min(workCanvas.height, Math.ceil(Math.max(y1, y2) * scale.y));
 
 				const w = maxX - minX;
 				const h = maxY - minY;
@@ -565,23 +587,29 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 
 			window.executeCrop = function() {
 				if (cropBox.w < 10 || cropBox.h < 10) return;
-				const minX = Math.max(0, Math.floor(cropBox.x));
-				const minY = Math.max(0, Math.floor(cropBox.y));
-				const w = Math.min(workCanvas.width - minX, Math.ceil(cropBox.w));
-				const h = Math.min(workCanvas.height - minY, Math.ceil(cropBox.h));
+				const scale = workScale();
+				const minX = Math.max(0, Math.floor(cropBox.x * scale.x));
+				const minY = Math.max(0, Math.floor(cropBox.y * scale.y));
+				const w = Math.min(workCanvas.width - minX, Math.ceil(cropBox.w * scale.x));
+				const h = Math.min(workCanvas.height - minY, Math.ceil(cropBox.h * scale.y));
 
 				const croppedData = workCtx.getImageData(minX, minY, w, h);
+				const croppedBase = baseCanvas.getContext('2d').getImageData(minX, minY, w, h);
 				
 				workCanvas.width = w;
 				workCanvas.height = h;
 				workCtx.putImageData(croppedData, 0, 0);
+				baseCanvas.width = w;
+				baseCanvas.height = h;
+				baseCanvas.getContext('2d').putImageData(croppedBase, 0, 0);
 
-				currentWidth = w;
-				currentHeight = h;
+				// 保存サイズは、画面で囲んだ範囲の大きさにする
+				currentWidth = Math.max(1, Math.round(w / scale.x));
+				currentHeight = Math.max(1, Math.round(h / scale.y));
 				aspectRatio = w / h;
 
-				resizeWidthInput.value = w;
-				resizeHeightInput.value = h;
+				resizeWidthInput.value = currentWidth;
+				resizeHeightInput.value = currentHeight;
 				resetCropBtn.style.display = 'inline-block';
 				cropBox = { x: 0, y: 0, w: 0, h: 0 };
 
@@ -611,6 +639,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 				workCanvas.width = w;
 				workCanvas.height = h;
 				workCtx.drawImage(originalImage, 0, 0, w, h);
+				saveBase();
 
 				resizeWidthInput.value = w;
 				resizeHeightInput.value = h;
@@ -768,9 +797,8 @@ import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 
 			resetMosaicBtn.addEventListener('click', () => {
 				if (!originalImage) return;
-				workCanvas.width = currentWidth;
-				workCanvas.height = currentHeight;
-				workCtx.drawImage(originalImage, 0, 0, currentWidth, currentHeight);
+				workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
+				workCtx.drawImage(baseCanvas, 0, 0);
 				redrawCanvas();
 			});
 
